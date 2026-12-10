@@ -419,13 +419,7 @@ void ks_single_thread_apartment_imp::_work_thread_proc(ks_single_thread_apartmen
 			d->delaying_fn_queue.swap(t_delaying_fn_queue);
 			d->thread_init_fn.swap(t_thread_init_fn); //final cleanup
 			d->thread_term_fn.swap(t_thread_term_fn); //final cleanup
-			d->state_v = _STATE::STOPPED;
-			d->stopped_state_cv.notify_all();
 		}
-	}
-
-	if (using_thread_term_fn) {
-		using_thread_term_fn();
 	}
 
 	t_now_fn_queue_prior.clear();
@@ -434,8 +428,22 @@ void ks_single_thread_apartment_imp::_work_thread_proc(ks_single_thread_apartmen
 	t_delaying_fn_queue.clear();
 	t_thread_init_fn = nullptr;
 	t_thread_term_fn = nullptr;
+
+	if (using_thread_term_fn) {
+		using_thread_term_fn();
+	}
+
 	using_thread_init_fn = nullptr;
 	using_thread_term_fn = nullptr;
+
+	if (true) {
+		std::unique_lock<ks_mutex> lock(d->mutex);
+		if (d->state_v == _STATE::STOPPING) {
+			d->state_v = _STATE::STOPPED;
+			d->stopped_state_cv.notify_all();
+		}
+	}
+
 
 	ASSERT(ks_apartment::current_thread_apartment() == self);
 }
